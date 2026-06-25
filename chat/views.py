@@ -1,9 +1,9 @@
+import json
+import requests
+
 from django.shortcuts import render
 from django.http import JsonResponse
 from django.views.decorators.csrf import csrf_exempt
-
-import json
-import requests
 
 
 def home(request):
@@ -12,28 +12,39 @@ def home(request):
 
 @csrf_exempt
 def chat_api(request):
-
     if request.method != "POST":
-        return JsonResponse({"response": "POST only"})
+        return JsonResponse(
+            {"error": "POST request required"},
+            status=405
+        )
 
     try:
         data = json.loads(request.body)
-        message = data.get("message", "")
+
+        model = data.get("model", "llama3")
+        prompt = data.get("message", "")
 
         response = requests.post(
-            "http://127.0.0.1:11434/api/generate",
+            "http://localhost:11434/api/generate",
             json={
-                "model": "llama3",
-                "prompt": message,
+                "model": model,
+                "prompt": prompt,
                 "stream": False
             },
-            timeout=120
+            timeout=300
         )
+
+        response.raise_for_status()
 
         result = response.json()
 
         return JsonResponse({
             "response": result.get("response", "")
+        })
+
+    except requests.exceptions.ConnectionError:
+        return JsonResponse({
+            "response": "Ollama server is not running. Start it with: ollama serve"
         })
 
     except Exception as e:
